@@ -173,7 +173,7 @@ test('요리 재료: market=oasis 재료가 그대로 저장되고 목록에 오
           ],
         },
       ],
-      recipeSettings: {},
+      recipeSettings: { mergeWithRegularPlan: true },
     },
   });
   assert.equal(save.status, 200);

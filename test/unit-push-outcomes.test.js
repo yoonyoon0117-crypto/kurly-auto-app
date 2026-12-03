@@ -61,6 +61,8 @@ async function makeUser(nickname, { items = true, session = true } = {}) {
   store.ensureDirs();
   const created = await store.createUser({ nickname, passwordHash: 'x' });
   return store.updateUser(created.userId, (u) => {
+    // 이 파일은 '장바구니에 담는 실행'의 결과별 알림을 보므로, 기본값(목록 알림 모드 켜짐)은 끄고 시작합니다.
+    u.checklistOnly = false;
     if (items) {
       u.items = [
         {

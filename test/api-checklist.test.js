@@ -58,6 +58,7 @@ async function seed(cookie) {
     method: 'PUT',
     cookie,
     body: {
+      recipeSettings: { mergeWithRegularPlan: true, clearSelectedAfterRun: true },
       recipes: [
         {
           id: 'r1',
@@ -84,7 +85,7 @@ test('GET /api/checklist — 정기 + 요리 목록, 겹치는 상품은 한 줄
   const egg = res.body.checklist.items.find((i) => i.productNo === 5029849);
   assert.equal(egg.quantity, 2, '정기 수량 유지 (2+1 아님)');
   assert.equal(egg.url, 'https://www.kurly.com/goods/5029849');
-  assert.equal(res.body.checklistOnly, false);
+  assert.equal(res.body.checklistOnly, true, '새 계정은 목록 알림 모드가 기본 켜짐');
 });
 
 test('POST /api/checklist/check — 담음 체크 저장·해제, 잘못된 번호는 400', async () => {
@@ -215,6 +216,12 @@ test('"목록 알림만 받기" — 설정을 켜면 정기 실행이 장볼 목
 test('컬리 세션이 없으면 정기 실행이 실패가 아니라 장볼 목록이 된다', async () => {
   const me = await register(server.baseUrl, { loadStarter: false });
   await seed(me.cookie);
+  // 이 경우는 사용자가 목록 알림 모드를 직접 끈 계정의 흐름입니다.
+  await request(server.baseUrl, '/api/settings', {
+    method: 'PUT',
+    cookie: me.cookie,
+    body: { checklistOnly: false },
+  });
 
   const before = await request(server.baseUrl, '/api/runs', { cookie: me.cookie });
   await request(server.baseUrl, '/api/run', { method: 'POST', cookie: me.cookie, body: { mode: 'auto' } });

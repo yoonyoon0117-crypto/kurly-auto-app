@@ -647,7 +647,7 @@ function recipeList() {
 }
 
 function recipeSettingsClient() {
-  return { mergeWithRegularPlan: true, clearSelectedAfterRun: true, ...(state.plan?.recipeSettings || {}) };
+  return { mergeWithRegularPlan: false, clearSelectedAfterRun: true, ...(state.plan?.recipeSettings || {}) };
 }
 
 function selectedRecipesClient() {
@@ -686,7 +686,7 @@ function clientRecipeSummary() {
 /** 이번 실행에 실제로 담기는 상품 종류 수 — 같은 상품은 한 번만 셉니다. */
 function mergedPlannedCount({ includeRecipes = null } = {}) {
   const withRecipes =
-    includeRecipes === null ? recipeSettingsClient().mergeWithRegularPlan !== false : includeRecipes;
+    includeRecipes === null ? recipeSettingsClient().mergeWithRegularPlan === true : includeRecipes;
   const keys = new Set();
   activeItems().forEach((item) => keys.add(`${marketOf(item)}:${item.productNo}`));
   if (withRecipes) {
@@ -704,7 +704,7 @@ function renderMixLines() {
   const recipe = clientRecipeSummary();
   const settings = recipeSettingsClient();
   const regular = activeItems().length;
-  const merged = settings.mergeWithRegularPlan !== false;
+  const merged = settings.mergeWithRegularPlan === true;
 
   const planLine = $('#planRecipeLine');
   if (planLine) {
@@ -747,7 +747,7 @@ function renderRecipes() {
   const summary = clientRecipeSummary();
   const settings = recipeSettingsClient();
 
-  $('#mergeWithPlanToggle').checked = settings.mergeWithRegularPlan !== false;
+  $('#mergeWithPlanToggle').checked = settings.mergeWithRegularPlan === true;
   $('#clearAfterRunToggle').checked = settings.clearSelectedAfterRun !== false;
 
   $('#recipeSelectedLabel').textContent = selected.length ? selected.map((r) => r.name).join(' · ') : '선택한 요리 없음';

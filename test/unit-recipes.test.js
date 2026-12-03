@@ -56,11 +56,11 @@ function makeUser(overrides = {}) {
   };
 }
 
-test('요리 설정 기본값: 정기와 함께 담기 / 담은 뒤 선택 해제 둘 다 켜짐', () => {
-  assert.deepEqual(normalizeRecipeSettings(), { mergeWithRegularPlan: true, clearSelectedAfterRun: true });
-  assert.deepEqual(normalizeRecipeSettings({}), { mergeWithRegularPlan: true, clearSelectedAfterRun: true });
-  assert.deepEqual(normalizeRecipeSettings({ mergeWithRegularPlan: false, clearSelectedAfterRun: false }), {
-    mergeWithRegularPlan: false,
+test('요리 설정 기본값: 정기와 함께 담기는 꺼짐 / 담은 뒤 선택 해제는 켜짐', () => {
+  assert.deepEqual(normalizeRecipeSettings(), { mergeWithRegularPlan: false, clearSelectedAfterRun: true });
+  assert.deepEqual(normalizeRecipeSettings({}), { mergeWithRegularPlan: false, clearSelectedAfterRun: true });
+  assert.deepEqual(normalizeRecipeSettings({ mergeWithRegularPlan: true, clearSelectedAfterRun: false }), {
+    mergeWithRegularPlan: true,
     clearSelectedAfterRun: false,
   });
   assert.equal(normalizeRunMode('recipes_only'), 'recipes_only');
@@ -223,6 +223,7 @@ test('모드별 담을 범위 — regular_only / recipes_only / auto', () => {
     recipes: [
       { id: 'r1', name: '계란말이', selectedForNextRun: true, ingredients: [{ productNo: 900, name: '대파', price: 3200, quantity: 1 }] },
     ],
+    recipeSettings: { mergeWithRegularPlan: true },
   });
 
   const regularOnly = mergeForRun(user, { mode: 'regular_only' });
@@ -233,9 +234,14 @@ test('모드별 담을 범위 — regular_only / recipes_only / auto', () => {
   assert.equal(recipesOnly.items.length, 1);
   assert.equal(recipesOnly.items[0].productNo, 900);
 
-  // auto: 정기와 함께 담기가 켜져 있고 이번 주 요리가 있으면 combined
+  // auto: 정기와 함께 담기를 켜 두고 이번 주 요리가 있으면 combined
   assert.equal(mergeForRun(user, { mode: 'auto' }).mode, 'combined');
   assert.equal(mergeForRun(user, { mode: 'auto' }).items.length, 2);
+
+  // 새 계정 기본값(함께 담기 꺼짐)이면 auto 도 정기 품목만
+  const defaults = { ...user, recipeSettings: {} };
+  assert.equal(mergeForRun(defaults, { mode: 'auto' }).mode, 'regular_only');
+  assert.equal(mergeForRun(defaults, { mode: 'auto' }).items.length, 1);
 
   // '함께 담기'를 끄면 정기 품목만
   const separated = { ...user, recipeSettings: { mergeWithRegularPlan: false } };
@@ -262,6 +268,7 @@ test('요약 — 선택 요리·재료 수·예상 금액·실행 모드', () =>
       },
       { id: 'r2', name: '김치찌개', selectedForNextRun: false, ingredients: [] },
     ],
+    recipeSettings: { mergeWithRegularPlan: true },
   });
   const summary = summarizeRecipes(user);
   assert.equal(summary.recipeCount, 2);

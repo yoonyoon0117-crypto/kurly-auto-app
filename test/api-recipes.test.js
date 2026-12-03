@@ -59,18 +59,19 @@ const planItem = {
   active: true,
 };
 
-test('GET /api/recipes — 처음에는 비어 있고 기본 설정이 켜져 있다', async () => {
+test('GET /api/recipes — 처음에는 비어 있고 기본 설정이 함께 담기 꺼짐·담은 뒤 해제 켜짐', async () => {
   const me = await register(server.baseUrl, { loadStarter: false });
   const res = await request(server.baseUrl, '/api/recipes', { cookie: me.cookie });
   assert.equal(res.status, 200);
   assert.deepEqual(res.body.recipes, []);
-  assert.deepEqual(res.body.recipeSettings, { mergeWithRegularPlan: true, clearSelectedAfterRun: true });
+  assert.deepEqual(res.body.recipeSettings, { mergeWithRegularPlan: false, clearSelectedAfterRun: true });
   assert.equal(res.body.summary.selectedCount, 0);
 
   // /api/plan 에도 함께 실려 화면이 한 번에 그릴 수 있어야 합니다.
   const plan = await request(server.baseUrl, '/api/plan', { cookie: me.cookie });
   assert.deepEqual(plan.body.plan.recipes, []);
-  assert.equal(plan.body.plan.recipeSettings.mergeWithRegularPlan, true);
+  assert.equal(plan.body.plan.recipeSettings.mergeWithRegularPlan, false);
+  assert.equal(plan.body.plan.recipeSettings.clearSelectedAfterRun, true);
   assert.ok(plan.body.plan.recipeSummary);
 });
 
@@ -245,6 +246,7 @@ test('미리보기 — 정기 품목과 겹치는 요리 재료는 수량을 더
         { id: 'r1', name: '계란말이', selectedForNextRun: true, ingredients: [egg, tofu] },
         { id: 'r2', name: '계란찜', selectedForNextRun: true, ingredients: [{ ...egg, quantity: 3 }] },
       ],
+      recipeSettings: { mergeWithRegularPlan: true },
     },
   });
 
@@ -323,7 +325,7 @@ test('GET /api/status — 요리 요약을 함께 돌려준다', async () => {
   await request(server.baseUrl, '/api/recipes', {
     method: 'PUT',
     cookie: me.cookie,
-    body: { recipes: [{ id: 'r1', name: '된장찌개', selectedForNextRun: true, ingredients: [tofu] }] },
+    body: { recipes: [{ id: 'r1', name: '된장찌개', selectedForNextRun: true, ingredients: [tofu] }], recipeSettings: { mergeWithRegularPlan: true } },
   });
   const res = await request(server.baseUrl, '/api/status', { cookie: me.cookie });
   assert.equal(res.status, 200);

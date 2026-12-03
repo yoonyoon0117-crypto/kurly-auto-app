@@ -33,7 +33,7 @@ function user(overrides = {}) {
         ],
       },
     ],
-    recipeSettings: {},
+    recipeSettings: { mergeWithRegularPlan: true },
     checklist: { checked: {} },
     ...overrides,
   };
@@ -53,6 +53,13 @@ test('목록은 정기 품목 + 요리 재료를 합친 결과 그대로 (수량
   assert.equal(list.checkedCount, 0);
   assert.equal(list.allChecked, false);
   assert.match(list.mixLabel, /정기 1개/);
+});
+
+test('새 계정 기본값(함께 담기 꺼짐)이면 목록은 정기 품목만', () => {
+  const list = buildChecklist(user({ recipeSettings: {} }));
+  assert.equal(list.mode, 'regular_only');
+  assert.equal(list.count, 1);
+  assert.equal(list.items[0].productNo, 5029849);
 });
 
 test('담음 체크는 상품번호별로 저장되고 합계에서도 빠진다', () => {

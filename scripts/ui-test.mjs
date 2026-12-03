@@ -67,6 +67,18 @@ function check(condition, name, detail = '') {
   return condition;
 }
 
+/** 이 점검에서 회원가입한 계정(앰버)의 저장 파일 — 개인용 모드의 personal.json 과 섞이지 않게 고릅니다. */
+function signedUpUserRecord() {
+  const usersDir = path.join(process.env.DATA_DIR, 'users');
+  const records = fs
+    .readdirSync(usersDir)
+    .filter((f) => f.endsWith('.json'))
+    .map((file) => ({ file, record: JSON.parse(fs.readFileSync(path.join(usersDir, file), 'utf8')) }));
+  const signedUp = records.find((r) => r.record.nickname === '앰버');
+  if (signedUp) return signedUp;
+  return records.sort((a, b) => (b.record.updatedAt || 0) - (a.record.updatedAt || 0))[0];
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 아이폰 사파리와 같은 화면 크기·UA
@@ -142,8 +154,8 @@ async function main() {
 
       const pConfig = await ppage.evaluate(async () => (await fetch('/api/config')).json());
       check(
-        pConfig.requireAuth === false && pConfig.personalMode === true && pConfig.version === '2.4.1',
-        '개인용 모드: /api/config — requireAuth:false · v2.4.1',
+        pConfig.requireAuth === false && pConfig.personalMode === true && pConfig.version === '2.4.2',
+        '개인용 모드: /api/config — requireAuth:false · v2.4.2',
         `requireAuth=${pConfig.requireAuth} · v${pConfig.version}`
       );
       const pSession = await ppage.evaluate(async () => (await fetch('/api/auth/session')).json());
@@ -210,7 +222,7 @@ async function main() {
     check(await page.isVisible('#authNickname'), '로그인/회원가입 화면이 보인다');
     check((await page.title()) === 'Cart helper🤍', '페이지 제목', await page.title());
     const manifestHref = await page.getAttribute('link[rel="manifest"]', 'href');
-    check(manifestHref === '/manifest.json?v=2.4.1', 'PWA 매니페스트 연결', manifestHref || '');
+    check(manifestHref === '/manifest.json?v=2.4.2', 'PWA 매니페스트 연결', manifestHref || '');
     check(
       (await page.getAttribute('meta[name="apple-mobile-web-app-capable"]', 'content')) === 'yes',
       'iOS 홈 화면 추가 메타 태그'
@@ -383,10 +395,9 @@ async function main() {
     check(afterReload === beforeReload, '새로고침 후 계획 유지', `${afterReload}개`);
 
     // 디스크에 저장됐는지도 확인
-    const usersDir = path.join(process.env.DATA_DIR, 'users');
-    const userFiles = fs.readdirSync(usersDir).filter((f) => f.endsWith('.json'));
-    const onDisk = JSON.parse(fs.readFileSync(path.join(usersDir, userFiles[0]), 'utf8'));
-    check(onDisk.items.length === 9, '서버 파일에 9개 상품 저장 (기본 8 + 추가 1)', `${userFiles[0]}`);
+    const onDiskEntry = signedUpUserRecord();
+    const onDisk = onDiskEntry.record;
+    check(onDisk.items.length === 9, '서버 파일에 9개 상품 저장 (기본 8 + 추가 1)', `${onDiskEntry.file}`);
     check(!JSON.stringify(onDisk).includes('kurly1234'), '평문 비밀번호가 파일에 없음');
     await shot('07-after-reload-390x844.png');
 
@@ -487,6 +498,16 @@ async function main() {
     await waitToastGone();
     await shot('14-recipe-card-390x844.png');
 
+    // 요리 설정 기본값 — '정기 실행에 함께 담기' 는 꺼짐, '담은 뒤 이번 주 선택 해제' 는 켜짐
+    check((await page.isChecked('#mergeWithPlanToggle')) === false, "'정기 실행에 함께 담기' 기본 꺼짐");
+    check((await page.isChecked('#clearAfterRunToggle')) === true, "'담은 뒤 이번 주 선택 해제' 기본 켜짐");
+    // 뒤 단계(미리보기·장볼 목록)는 정기에 요리를 함께 담는 흐름을 보므로 켜 둔다
+    await page.locator('#mergeWithPlanToggle + i').click();
+    await page.waitForFunction(() => document.querySelector('#mergeWithPlanToggle')?.checked === true, null, {
+      timeout: 8000,
+    });
+    await waitToastGone();
+
     console.log('\n5-3) 이번 주 요리 — 제외·선택·미리보기');
     // '집에 있음'으로 이번 주만 빼기
     await page.locator('.recipe-card .recipe-ing .skip-btn').first().click();
@@ -528,9 +549,7 @@ async function main() {
     await page.click('.tabbar [data-tab="recipes"]');
     await page.waitForSelector('.recipe-card');
     check((await page.innerText('.recipe-card .recipe-name')) === '된장찌개', '새로고침 후 요리 유지');
-    const diskAfterRecipe = JSON.parse(
-      fs.readFileSync(path.join(process.env.DATA_DIR, 'users', fs.readdirSync(path.join(process.env.DATA_DIR, 'users')).filter((f) => f.endsWith('.json'))[0]), 'utf8')
-    );
+    const diskAfterRecipe = signedUpUserRecord().record;
     check(diskAfterRecipe.recipes?.length === 1, '서버 파일에 요리 저장', `${diskAfterRecipe.recipes?.length}개`);
     check(
       diskAfterRecipe.recipes?.[0]?.youtubeUrl === 'https://youtu.be/abc123',
@@ -933,6 +952,15 @@ async function main() {
     await page.click('.tabbar [data-tab="settings"]');
     await page.waitForSelector('#screen-settings:not([hidden])');
     check(await page.isVisible('#checklistOnlyToggle'), '설정에 [목록 알림만 받기] 스위치');
+    check((await page.isChecked('#checklistOnlyToggle')) === true, "'목록 알림만 받기' 기본 켜짐");
+    check((await page.innerText('#checklistOnlyState')).includes('켜짐'), '기본 상태 문구 켜짐');
+    await page.locator('#checklistOnlyToggle + i').click();
+    await page.waitForFunction(
+      () => (document.querySelector('#checklistOnlyState')?.textContent || '').includes('꺼짐'),
+      null,
+      { timeout: 8000 }
+    );
+    check(true, '목록 알림 모드 끄기');
     await page.locator('#checklistOnlyToggle + i').click();
     await page.waitForFunction(
       () => (document.querySelector('#checklistOnlyState')?.textContent || '').includes('켜짐'),
