@@ -112,6 +112,22 @@ test('API 응답은 캐시 금지, 정적 파일은 캐시 허용', async () => 
   assert.match(css.headers.get('cache-control'), /max-age/);
 });
 
+test('실행 탭 — 목록 모드에서 실행 카드를 숨길 수 있게 엮여 있다 (v2.4.3)', async () => {
+  const html = await request(server.baseUrl, '/');
+  assert.equal(html.status, 200);
+  // 실행 카드는 [지금 담기]·[미리보기]를 담고 있고, 숨김을 위해 id 가 붙어 있습니다.
+  assert.match(html.text, /<section class="card run-card" id="runCard">/);
+  assert.match(html.text, /id="runNowBtn"/);
+  assert.match(html.text, /id="previewBtn"/);
+
+  const js = await request(server.baseUrl, '/app.js');
+  assert.equal(js.status, 200);
+  // renderRun() 이 목록 모드(listOnly)일 때만 숨깁니다.
+  assert.match(js.text, /const listOnly = !connected \|\| state\.plan\?\.checklistOnly === true;/);
+  assert.match(js.text, /const runCard = \$\('#runCard'\);/);
+  assert.match(js.text, /runCard\.hidden = listOnly;/);
+});
+
 test('경로 탈출·없는 파일 처리', async () => {
   const escape = await request(server.baseUrl, '/%2e%2e%2fserver.js');
   assert.ok([403, 404].includes(escape.status), '상위 경로로 나갈 수 없어야 합니다.');
