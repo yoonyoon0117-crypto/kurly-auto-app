@@ -835,6 +835,16 @@ function recipeCard(recipe) {
       ),
     ]),
     ingList,
+    recipe.youtubeUrl
+      ? el('a', {
+          class: 'recipe-video-link',
+          href: recipe.youtubeUrl,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          text: '▶ 유튜브 ↗',
+          'aria-label': `${recipe.name} 유튜브 영상 열기`,
+        })
+      : null,
     el('div', { class: 'recipe-actions' }, [
       el('button', { type: 'button', class: 'btn btn-ghost', text: '수정', onclick: () => openRecipeEditor(recipe) }),
       el('button', {
@@ -890,14 +900,37 @@ async function saveRecipes({ toastMessage = null } = {}) {
 
 /* ── 요리 편집 시트 ── */
 
+/**
+ * 유튜브 주소 — 비워 두거나 http(s) 주소만.
+ * 서버(lib/recipes.js)와 같은 규칙으로 먼저 확인해, 저장 버튼을 누를 때 바로 알려 줍니다.
+ * @returns {{value:string, error?:string}}
+ */
+function normalizeVideoUrl(raw) {
+  const value = String(raw ?? '').trim();
+  if (!value) return { value: '' };
+  if (value.length > 500) return { error: '주소가 너무 길어요. 500자까지 넣을 수 있어요.' };
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value.replace(/^\/+/, '')}`;
+  let parsed;
+  try {
+    parsed = new URL(withScheme);
+  } catch {
+    return { error: '주소가 올바르지 않아요. https:// 로 시작하는 주소를 넣어 주세요.' };
+  }
+  if (!/^https?:$/.test(parsed.protocol) || !parsed.hostname) {
+    return { error: 'http:// 또는 https:// 주소만 넣을 수 있어요.' };
+  }
+  return { value: parsed.href };
+}
+
 function openRecipeEditor(recipe = null) {
   state.editingRecipe = recipe
     ? JSON.parse(JSON.stringify(recipe))
-    : { id: null, name: '', note: '', selectedForNextRun: true, ingredients: [] };
+    : { id: null, name: '', note: '', youtubeUrl: '', selectedForNextRun: true, ingredients: [] };
   state.recipeSearch = { results: [], q: '', market: state.recipeSearch?.market || 'kurly' };
   $('#recipeSheetTitle').textContent = recipe ? '요리 수정' : '새 요리';
   $('#recipeName').value = state.editingRecipe.name || '';
   $('#recipeNote').value = state.editingRecipe.note || '';
+  $('#recipeYoutube').value = state.editingRecipe.youtubeUrl || '';
   $('#recipeSearchInput').value = '';
   $('#recipeSearchStatus').hidden = true;
   $('#recipeSearchResults').textContent = '';
@@ -1085,10 +1118,17 @@ async function saveRecipeEditor() {
     return;
   }
   const now = Date.now();
+  const video = normalizeVideoUrl($('#recipeYoutube').value);
+  if (video.error) {
+    toast(video.error, true);
+    $('#recipeYoutube').focus();
+    return;
+  }
   const recipe = {
     ...draft,
     name,
     note: $('#recipeNote').value.trim(),
+    youtubeUrl: video.value,
     ingredients: draft.ingredients,
     updatedAt: now,
   };

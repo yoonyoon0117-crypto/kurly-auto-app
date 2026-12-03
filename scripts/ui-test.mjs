@@ -142,8 +142,8 @@ async function main() {
 
       const pConfig = await ppage.evaluate(async () => (await fetch('/api/config')).json());
       check(
-        pConfig.requireAuth === false && pConfig.personalMode === true && pConfig.version === '2.4.0',
-        '개인용 모드: /api/config — requireAuth:false · v2.4.0',
+        pConfig.requireAuth === false && pConfig.personalMode === true && pConfig.version === '2.4.1',
+        '개인용 모드: /api/config — requireAuth:false · v2.4.1',
         `requireAuth=${pConfig.requireAuth} · v${pConfig.version}`
       );
       const pSession = await ppage.evaluate(async () => (await fetch('/api/auth/session')).json());
@@ -210,7 +210,7 @@ async function main() {
     check(await page.isVisible('#authNickname'), '로그인/회원가입 화면이 보인다');
     check((await page.title()) === 'Cart helper🤍', '페이지 제목', await page.title());
     const manifestHref = await page.getAttribute('link[rel="manifest"]', 'href');
-    check(manifestHref === '/manifest.json?v=2.4.0', 'PWA 매니페스트 연결', manifestHref || '');
+    check(manifestHref === '/manifest.json?v=2.4.1', 'PWA 매니페스트 연결', manifestHref || '');
     check(
       (await page.getAttribute('meta[name="apple-mobile-web-app-capable"]', 'content')) === 'yes',
       'iOS 홈 화면 추가 메타 태그'
@@ -422,6 +422,8 @@ async function main() {
     await page.waitForSelector('#recipeSheet:not([hidden])');
     await page.fill('#recipeName', '된장찌개');
     await page.fill('#recipeNote', '주말 저녁');
+    check(await page.isVisible('#recipeYoutube'), '요리 편집에 유튜브 주소 칸이 있다');
+    await page.fill('#recipeYoutube', 'https://youtu.be/abc123');
     await page.fill('#recipeSearchInput', '두부');
     await page.click('#recipeSearchBtn');
     await page.waitForSelector('#recipeSearchResults .product-card', { timeout: 30000 });
@@ -454,12 +456,32 @@ async function main() {
     await page.waitForTimeout(400);
     await shot('13-recipe-editor-390x844.png');
 
+    // 잘못된 주소는 저장하지 않고 알려 줍니다 (재료·이름을 다 넣은 뒤 확인해야 주소 검사까지 갑니다).
+    await page.fill('#recipeYoutube', 'javascript:alert(1)');
+    await page.click('#recipeSaveBtn');
+    await page.waitForFunction(() => !document.querySelector('#toast').hidden, null, { timeout: 4000 }).catch(() => {});
+    const badVideoToast = await page.innerText('#toast').catch(() => '');
+    check(badVideoToast.includes('http'), '잘못된 유튜브 주소는 저장하지 않고 알려 줍니다', badVideoToast.trim());
+    check(!(await page.isHidden('#recipeSheet')), '잘못된 주소면 편집 화면이 그대로 열려 있다');
+    await waitToastGone();
+    await page.fill('#recipeYoutube', 'https://youtu.be/abc123');
+
     await page.click('#recipeSaveBtn');
     await page.waitForFunction(() => document.querySelector('#recipeSheet').hidden);
     await page.waitForSelector('.recipe-card');
     check((await page.innerText('.recipe-card .recipe-name')) === '된장찌개', '저장한 요리가 카드로 보임');
     check((await page.innerText('#recipeStatSelected')).includes('1'), '선택한 요리 1개', await page.innerText('#recipeStatSelected'));
     check((await page.innerText('#recipeStatIngredients')).includes('2'), '담을 재료 2개', await page.innerText('#recipeStatIngredients'));
+    const videoLink = page.locator('.recipe-card .recipe-video-link');
+    check((await videoLink.count()) === 1, '카드에 유튜브 링크가 보인다');
+    check(
+      (await videoLink.getAttribute('href')) === 'https://youtu.be/abc123',
+      '카드 유튜브 링크 주소',
+      (await videoLink.getAttribute('href')) || ''
+    );
+    check((await videoLink.getAttribute('target')) === '_blank', '유튜브 링크는 새 창으로 연다');
+    check(((await videoLink.getAttribute('rel')) || '').includes('noopener'), '유튜브 링크 rel=noopener');
+    check((await page.innerText('.recipe-card .recipe-video-link')).includes('유튜브'), '유튜브 링크 문구');
     const recipeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(recipeOverflow <= 1, '가로 스크롤 없음 (요리 탭)', `초과 ${recipeOverflow}px`);
     await waitToastGone();
@@ -510,6 +532,24 @@ async function main() {
       fs.readFileSync(path.join(process.env.DATA_DIR, 'users', fs.readdirSync(path.join(process.env.DATA_DIR, 'users')).filter((f) => f.endsWith('.json'))[0]), 'utf8')
     );
     check(diskAfterRecipe.recipes?.length === 1, '서버 파일에 요리 저장', `${diskAfterRecipe.recipes?.length}개`);
+    check(
+      diskAfterRecipe.recipes?.[0]?.youtubeUrl === 'https://youtu.be/abc123',
+      '서버 파일에 유튜브 주소 저장',
+      diskAfterRecipe.recipes?.[0]?.youtubeUrl || '(없음)'
+    );
+
+    // 수정 화면에 유튜브 주소가 그대로 열리고, 바꿔 저장하면 카드 링크도 바뀝니다.
+    await page.locator('.recipe-card .recipe-actions .btn-ghost').first().click();
+    await page.waitForSelector('#recipeSheet:not([hidden])');
+    const loadedVideo = await page.inputValue('#recipeYoutube');
+    check(loadedVideo === 'https://youtu.be/abc123', '수정 화면에 저장한 유튜브 주소가 채워짐', loadedVideo);
+    await page.fill('#recipeYoutube', 'https://www.youtube.com/watch?v=xyz789&t=30');
+    await page.click('#recipeSaveBtn');
+    await page.waitForFunction(() => document.querySelector('#recipeSheet').hidden);
+    await page.waitForSelector('.recipe-card .recipe-video-link');
+    const editedHref = await page.locator('.recipe-card .recipe-video-link').getAttribute('href');
+    check(editedHref === 'https://www.youtube.com/watch?v=xyz789&t=30', '유튜브 주소 수정이 카드 링크에 반영', editedHref || '');
+    await waitToastGone();
 
     // 이번 주 담기 끄기 → 선택한 요리 없음, 요리만 담기 버튼 비활성
     await page.locator('.recipe-card .switch i').first().click();

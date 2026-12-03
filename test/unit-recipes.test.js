@@ -13,11 +13,13 @@ const {
   normalizeRecipes,
   normalizeRecipeSettings,
   normalizeRunMode,
+  normalizeYoutubeUrl,
   mergeForRun,
   summarizeRecipes,
   resetAfterRun,
   describeRunMix,
   MAX_QUANTITY,
+  MAX_RECIPE_YOUTUBE_URL,
 } = require('../lib/recipes');
 
 const egg = (quantity = 2, extra = {}) => ({
@@ -92,6 +94,38 @@ test('요리 검증 — 이름·상품번호가 없으면 거부, 수량은 1~99
   assert.throws(
     () => normalizeRecipes(Array.from({ length: 61 }, (_, i) => ({ name: `요리${i}`, ingredients: [] }))),
     /최대/
+  );
+});
+
+test('유튜브 주소 — 비워 두거나 http(s) 주소만, 위험한 스킴은 거부', () => {
+  assert.equal(normalizeYoutubeUrl(), '');
+  assert.equal(normalizeYoutubeUrl(null), '');
+  assert.equal(normalizeYoutubeUrl('   '), '');
+  assert.equal(normalizeYoutubeUrl('https://youtu.be/abc123'), 'https://youtu.be/abc123');
+  assert.equal(
+    normalizeYoutubeUrl('  https://www.youtube.com/watch?v=abc123&t=30  '),
+    'https://www.youtube.com/watch?v=abc123&t=30'
+  );
+  assert.equal(normalizeYoutubeUrl('http://youtu.be/abc123'), 'http://youtu.be/abc123');
+  // 스킴을 빼고 넣어도 https 로 저장합니다.
+  assert.equal(normalizeYoutubeUrl('youtu.be/abc123'), 'https://youtu.be/abc123');
+
+  assert.throws(() => normalizeYoutubeUrl('javascript:alert(1)'), /http/);
+  assert.throws(() => normalizeYoutubeUrl('data:text/html,hi'), /http/);
+  assert.throws(() => normalizeYoutubeUrl('ftp://youtu.be/abc'), /http/);
+  assert.throws(() => normalizeYoutubeUrl('https://'), /올바르지/);
+  assert.throws(() => normalizeYoutubeUrl(`https://youtu.be/${'a'.repeat(MAX_RECIPE_YOUTUBE_URL)}`), /자까지/);
+
+  // 요리 저장에도 함께 들어가고, 없으면 빈 문자열입니다.
+  const [withVideo, withoutVideo] = normalizeRecipes([
+    { name: '된장찌개', youtubeUrl: 'https://youtu.be/abc123', ingredients: [] },
+    { name: '계란말이', ingredients: [] },
+  ]);
+  assert.equal(withVideo.youtubeUrl, 'https://youtu.be/abc123');
+  assert.equal(withoutVideo.youtubeUrl, '');
+  assert.throws(
+    () => normalizeRecipes([{ name: '찌개', youtubeUrl: 'javascript:alert(1)', ingredients: [] }]),
+    /http/
   );
 });
 

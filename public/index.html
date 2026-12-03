@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="Cart helper🤍" />
 <meta name="format-detection" content="telephone=no" />
-<link rel="manifest" href="/manifest.json?v=2.4.0" />
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2.4.0" />
-<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=2.4.0" />
-<link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png?v=2.4.0" />
+<link rel="manifest" href="/manifest.json?v=2.4.1" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2.4.1" />
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=2.4.1" />
+<link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png?v=2.4.1" />
 <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -28,7 +28,7 @@
 <!-- ────────── 로그인 / 회원가입 ────────── -->
 <section class="auth" id="authView" hidden>
   <div class="auth-brand">
-    <img src="/icons/icon-192.png?v=2.4.0" alt="" width="72" height="72" />
+    <img src="/icons/icon-192.png?v=2.4.1" alt="" width="72" height="72" />
     <h1>정기 장바구니</h1>
     <p>1주에 한 번, 먹을 만큼만<br />장바구니에 담아둘게요.</p>
   </div>
@@ -69,7 +69,7 @@
 <div class="app" id="appView" hidden>
   <header class="appbar">
     <div class="appbar-title">
-      <img src="/icons/icon-192.png?v=2.4.0" alt="" width="26" height="26" />
+      <img src="/icons/icon-192.png?v=2.4.1" alt="" width="26" height="26" />
       <span>정기 장바구니</span>
     </div>
     <button class="icon-btn" id="refreshBtn" type="button" aria-label="새로고침" title="새로고침">↻</button>
@@ -461,6 +461,19 @@
       <span>메모 (선택)</span>
       <input id="recipeNote" type="text" maxlength="100" placeholder="예) 주말 저녁에" autocomplete="off" />
     </label>
+    <label class="field">
+      <span>유튜브 주소 (선택)</span>
+      <input
+        id="recipeYoutube"
+        type="url"
+        maxlength="500"
+        inputmode="url"
+        placeholder="예: https://youtu.be/..."
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+    </label>
 
     <section class="card recipe-ing-card">
       <div class="row-between">
@@ -468,7 +481,7 @@
         <span class="muted small" id="recipeIngCount">0개</span>
       </div>
       <ul class="recipe-ing-edit" id="recipeIngEdit"></ul>
-      <p class="empty-line" id="recipeIngEmpty">아직 재료가 없어요. 아래에서 컬리 상품을 검색해 추가해 주세요.</p>
+      <p class="empty-line" id="recipeIngEmpty">아직 재료가 없어요. 아래에서 상품을 검색해 추가해 주세요.</p>
     </section>
 
     <section class="card">

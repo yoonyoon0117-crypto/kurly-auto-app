@@ -170,6 +170,66 @@ test('PATCH·DELETE /api/recipes/:id — 하나만 수정·삭제', async () => 
   assert.equal(missing.status, 404);
 });
 
+test('요리 유튜브 주소 — 저장·수정·비우기·검증', async () => {
+  const me = await register(server.baseUrl, { loadStarter: false });
+
+  const saved = await request(server.baseUrl, '/api/recipes', {
+    method: 'PUT',
+    cookie: me.cookie,
+    body: {
+      recipes: [
+        { id: 'r1', name: '된장찌개', note: '주말', youtubeUrl: 'https://youtu.be/abc123', ingredients: [tofu] },
+        { id: 'r2', name: '계란말이', ingredients: [egg] },
+      ],
+    },
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.recipes.find((r) => r.id === 'r1').youtubeUrl, 'https://youtu.be/abc123');
+  assert.equal(saved.body.recipes.find((r) => r.id === 'r2').youtubeUrl, '', '주소가 없으면 빈 문자열');
+
+  // 다시 읽어도 그대로입니다(저장 파일에도 남습니다).
+  const reread = await request(server.baseUrl, '/api/recipes', { cookie: me.cookie });
+  assert.equal(reread.body.recipes.find((r) => r.id === 'r1').youtubeUrl, 'https://youtu.be/abc123');
+
+  // PATCH 로 바꾸고, 빈 값으로 지웁니다.
+  const patched = await request(server.baseUrl, '/api/recipes/r1', {
+    method: 'PATCH',
+    cookie: me.cookie,
+    body: { youtubeUrl: 'youtu.be/xyz789' },
+  });
+  assert.equal(patched.status, 200);
+  assert.equal(patched.body.recipes.find((r) => r.id === 'r1').youtubeUrl, 'https://youtu.be/xyz789');
+
+  const cleared = await request(server.baseUrl, '/api/recipes/r1', {
+    method: 'PATCH',
+    cookie: me.cookie,
+    body: { youtubeUrl: '' },
+  });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.body.recipes.find((r) => r.id === 'r1').youtubeUrl, '');
+
+  // 위험한 스킴·너무 긴 주소는 저장하지 않고 400
+  const scriptUrl = await request(server.baseUrl, '/api/recipes', {
+    method: 'PUT',
+    cookie: me.cookie,
+    body: { recipes: [{ id: 'r1', name: '된장찌개', youtubeUrl: 'javascript:alert(1)', ingredients: [tofu] }] },
+  });
+  assert.equal(scriptUrl.status, 400);
+  assert.match(scriptUrl.body.error, /http/);
+
+  const tooLong = await request(server.baseUrl, '/api/recipes/r1', {
+    method: 'PATCH',
+    cookie: me.cookie,
+    body: { youtubeUrl: `https://youtu.be/${'a'.repeat(600)}` },
+  });
+  assert.equal(tooLong.status, 400);
+
+  // 거부된 뒤에도 저장된 요리는 그대로입니다.
+  const after = await request(server.baseUrl, '/api/recipes', { cookie: me.cookie });
+  assert.equal(after.body.recipes.length, 2);
+  assert.equal(after.body.recipes.find((r) => r.id === 'r1').youtubeUrl, '');
+});
+
 test('미리보기 — 정기 품목과 겹치는 요리 재료는 수량을 더하지 않는다', async () => {
   const me = await register(server.baseUrl, { loadStarter: false });
   await request(server.baseUrl, '/api/plan', {
