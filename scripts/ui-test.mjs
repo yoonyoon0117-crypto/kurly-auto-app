@@ -140,6 +140,31 @@ async function main() {
     console.log(`  📸 ${file}`);
   }
 
+  /**
+   * 이 점검은 실제 컬리 로그인을 하지 않습니다.
+   * 자동 담기 모드(컬리 연결 · 목록 알림 꺼짐) 화면은 상태만 잠깐 그렇게 바꿔 보고, 끝나면 되돌립니다.
+   */
+  async function withAutoMode(fn, target = page) {
+    await target.evaluate(() => {
+      window.__beforeAutoMode = { status: state.status, plan: state.plan };
+      state.status = { ...state.status, kurly: { ...(state.status?.kurly || {}), status: 'connected' } };
+      state.plan = { ...(state.plan || {}), checklistOnly: false };
+      renderRun();
+    });
+    try {
+      await fn();
+    } finally {
+      await target.evaluate(() => {
+        if (window.__beforeAutoMode) {
+          state.status = window.__beforeAutoMode.status;
+          state.plan = window.__beforeAutoMode.plan;
+          delete window.__beforeAutoMode;
+        }
+        renderRun();
+      });
+    }
+  }
+
   try {
     console.log('\n0) 개인용 모드 — 로그인 화면 없이 바로 열림');
     {
@@ -154,8 +179,8 @@ async function main() {
 
       const pConfig = await ppage.evaluate(async () => (await fetch('/api/config')).json());
       check(
-        pConfig.requireAuth === false && pConfig.personalMode === true && pConfig.version === '2.4.2',
-        '개인용 모드: /api/config — requireAuth:false · v2.4.2',
+        pConfig.requireAuth === false && pConfig.personalMode === true && pConfig.version === '2.4.3',
+        '개인용 모드: /api/config — requireAuth:false · v2.4.3',
         `requireAuth=${pConfig.requireAuth} · v${pConfig.version}`
       );
       const pSession = await ppage.evaluate(async () => (await fetch('/api/auth/session')).json());
@@ -180,6 +205,7 @@ async function main() {
         .catch(() => {});
       const pChecklist = await ppage.locator('#checklistList li').count();
       check(pChecklist === 4, '개인용 모드: 장볼 목록(컬리 4개)도 바로 채워진다', `${pChecklist}개`);
+      check(await ppage.isHidden('.run-card'), '개인용 모드: 목록 모드라 실행 카드(지금 담기·미리보기)가 숨는다');
 
       // 요리 탭
       await ppage.click('.tabbar [data-tab="recipes"]');
@@ -222,7 +248,7 @@ async function main() {
     check(await page.isVisible('#authNickname'), '로그인/회원가입 화면이 보인다');
     check((await page.title()) === 'Cart helper🤍', '페이지 제목', await page.title());
     const manifestHref = await page.getAttribute('link[rel="manifest"]', 'href');
-    check(manifestHref === '/manifest.json?v=2.4.2', 'PWA 매니페스트 연결', manifestHref || '');
+    check(manifestHref === '/manifest.json?v=2.4.3', 'PWA 매니페스트 연결', manifestHref || '');
     check(
       (await page.getAttribute('meta[name="apple-mobile-web-app-capable"]', 'content')) === 'yes',
       'iOS 홈 화면 추가 메타 태그'
@@ -405,15 +431,20 @@ async function main() {
     await page.click('.tabbar [data-tab="run"]');
     await page.waitForSelector('#screen-run:not([hidden])');
     check((await page.innerText('#kurlyBadge')).includes('미연결'), '컬리 연결 상태 배지', await page.innerText('#kurlyBadge'));
-    check((await page.innerText('#runHint')).length > 0, '실행 안내 문구');
-    await page.click('#previewBtn');
-    await page.waitForSelector('#previewModal:not([hidden])');
-    const previewText = await page.innerText('#previewBody');
-    check(/상품 9개/.test(previewText), '미리보기 계산', previewText.split('\n')[0].slice(0, 50));
-    await page.waitForTimeout(400);
-    await waitToastGone();
-    await shot('08-preview-modal-390x844.png');
-    await page.click('#previewOk');
+    check(await page.isHidden('.run-card'), '목록 모드(미연결)에서는 실행 카드가 숨는다');
+    check(await page.isVisible('#checklistCard'), '목록 모드에서도 이번 주 장볼 목록 카드는 보인다');
+    await withAutoMode(async () => {
+      check(await page.isVisible('.run-card'), '자동 담기 모드에서는 실행 카드가 보인다');
+      check((await page.innerText('#runHint')).length > 0, '실행 안내 문구');
+      await page.click('#previewBtn');
+      await page.waitForSelector('#previewModal:not([hidden])');
+      const previewText = await page.innerText('#previewBody');
+      check(/상품 9개/.test(previewText), '미리보기 계산', previewText.split('\n')[0].slice(0, 50));
+      await page.waitForTimeout(400);
+      await waitToastGone();
+      await shot('08-preview-modal-390x844.png');
+      await page.click('#previewOk');
+    });
 
     // 미리보기는 실행 기록을 남기지 않습니다.
     check(await page.isVisible('#runEmpty'), '미리보기는 실행 기록을 남기지 않음');
@@ -535,13 +566,15 @@ async function main() {
     // 실행 탭 — 미리보기에 요리 재료가 함께 나오고, 같은 상품은 한 줄
     await page.click('.tabbar [data-tab="run"]');
     await page.waitForSelector('#screen-run:not([hidden])');
-    check(await page.isVisible('#runRecipeLine'), '실행 화면에 이번 실행 구성 표시');
-    await page.click('#previewBtn');
-    await page.waitForSelector('#previewModal:not([hidden])');
-    const recipePreview = await page.innerText('#previewBody');
-    check(/이번 주 요리 1개/.test(recipePreview), '미리보기에 요리가 포함됨', recipePreview.split('\n')[0].slice(0, 60));
-    check(/🍳/.test(recipePreview), '요리 재료 표시');
-    await page.click('#previewOk');
+    await withAutoMode(async () => {
+      check(await page.isVisible('#runRecipeLine'), '실행 화면에 이번 실행 구성 표시');
+      await page.click('#previewBtn');
+      await page.waitForSelector('#previewModal:not([hidden])');
+      const recipePreview = await page.innerText('#previewBody');
+      check(/이번 주 요리 1개/.test(recipePreview), '미리보기에 요리가 포함됨', recipePreview.split('\n')[0].slice(0, 60));
+      check(/🍳/.test(recipePreview), '요리 재료 표시');
+      await page.click('#previewOk');
+    });
 
     // 새로고침해도 요리가 남는다
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -610,11 +643,28 @@ async function main() {
     await waitToastGone();
     await shot('17-run-checklist-390x844.png');
 
-    // 컬리 미연결 → [목록으로 장보기]는 실행 기록을 만들지 않고 목록으로 안내합니다.
-    check((await page.innerText('#runNowBtn')).includes('목록으로 장보기'), '미연결이면 버튼이 [목록으로 장보기]');
-    await page.click('#runNowBtn');
-    await waitToastGone();
-    check(await page.isVisible('#runEmpty'), '[목록으로 장보기]는 실행 기록을 만들지 않는다');
+    // 목록 모드(컬리 미연결)에서는 실행 카드(지금 담기·미리보기)를 숨기고 이번 주 장볼 목록만 보여 줍니다.
+    check((await page.locator('.run-card').count()) === 1, '실행 카드는 DOM 에는 남아 있다');
+    check(await page.isHidden('.run-card'), '목록 모드에서는 실행 카드가 숨는다');
+    check(await page.isVisible('#checklistCard'), '목록 모드에서도 이번 주 장볼 목록 카드는 보인다');
+    await shot('15-run-listonly-390x844.png');
+
+    // 자동 담기 모드(컬리 연결 · 목록 알림 꺼짐)로 바꾸면 실행 카드가 다시 보입니다.
+    await withAutoMode(async () => {
+      const card = await page.evaluate(() => {
+        const box = document.querySelector('.run-card');
+        return {
+          visible: !!box && box.hidden === false && box.getClientRects().length > 0,
+          label: document.querySelector('#runNowBtn')?.textContent || '',
+          previewVisible: !!document.querySelector('#previewBtn')?.getClientRects().length,
+        };
+      });
+      check(card.visible, '자동 담기 모드에서는 실행 카드가 보인다');
+      check(card.label.includes('지금 담기'), '자동 담기 모드의 버튼은 [지금 담기]', card.label);
+      check(card.previewVisible, '자동 담기 모드에서는 [미리보기]도 보인다');
+    });
+    check(await page.isHidden('.run-card'), '다시 목록 모드로 돌아오면 실행 카드가 숨는다');
+
     check((await page.locator('#checklistList .check-item').count()) === 7, '목록은 그대로 유지');
 
     await page.locator('#checklistList .check-box i').first().click();

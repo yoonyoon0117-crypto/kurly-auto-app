@@ -1532,6 +1532,10 @@ function renderRun() {
   const connected = k.status === 'connected';
   const listOnly = !connected || state.plan?.checklistOnly === true;
 
+  // 목록 모드에서는 장보기가 모두 위 [이번 주 장볼 목록] 카드에서 이뤄지므로 실행 카드는 숨깁니다.
+  const runCard = $('#runCard');
+  if (runCard) runCard.hidden = listOnly;
+
   let hint = '정기 실행일을 기다리지 않고 바로 담아볼 수 있어요.';
   if (!planned) hint = '먼저 계획에 상품을 담거나 요리를 선택해 주세요.';
   else if (listOnly)
