@@ -97,6 +97,20 @@ test('요리 검증 — 이름·상품번호가 없으면 거부, 수량은 1~99
   );
 });
 
+test('새 요리 기본값 — 선택을 안 보내면 이번 주 쉼(OFF), 명시한 값은 그대로', () => {
+  const [off, on] = normalizeRecipes([
+    { name: '김치찌개', ingredients: [{ productNo: 1, name: '김치' }] },
+    { name: '된장찌개', selectedForNextRun: true, ingredients: [{ productNo: 2, name: '두부' }] },
+  ]);
+  assert.equal(off.selectedForNextRun, false, '선택 값을 안 보내면 기본은 OFF(이번 주 쉼)');
+  assert.equal(on.selectedForNextRun, true, '명시한 선택은 그대로 유지');
+
+  // 이미 저장된 요리를 다시 정규화할 때도 값이 바뀌지 않습니다 — 기본값은 새 요리에만 쓰입니다.
+  const [keptOff, keptOn] = normalizeRecipes([off, on]);
+  assert.equal(keptOff.selectedForNextRun, false);
+  assert.equal(keptOn.selectedForNextRun, true);
+});
+
 test('유튜브 주소 — 비워 두거나 http(s) 주소만, 위험한 스킴은 거부', () => {
   assert.equal(normalizeYoutubeUrl(), '');
   assert.equal(normalizeYoutubeUrl(null), '');

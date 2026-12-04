@@ -179,8 +179,8 @@ async function main() {
 
       const pConfig = await ppage.evaluate(async () => (await fetch('/api/config')).json());
       check(
-        pConfig.requireAuth === false && pConfig.personalMode === true && pConfig.version === '2.4.4',
-        '개인용 모드: /api/config — requireAuth:false · v2.4.4',
+        pConfig.requireAuth === false && pConfig.personalMode === true && pConfig.version === '2.4.5',
+        '개인용 모드: /api/config — requireAuth:false · v2.4.5',
         `requireAuth=${pConfig.requireAuth} · v${pConfig.version}`
       );
       const pSession = await ppage.evaluate(async () => (await fetch('/api/auth/session')).json());
@@ -248,7 +248,7 @@ async function main() {
     check(await page.isVisible('#authNickname'), '로그인/회원가입 화면이 보인다');
     check((await page.title()) === 'Cart helper🤍', '페이지 제목', await page.title());
     const manifestHref = await page.getAttribute('link[rel="manifest"]', 'href');
-    check(manifestHref === '/manifest.json?v=2.4.4', 'PWA 매니페스트 연결', manifestHref || '');
+    check(manifestHref === '/manifest.json?v=2.4.5', 'PWA 매니페스트 연결', manifestHref || '');
     check(
       (await page.getAttribute('meta[name="apple-mobile-web-app-capable"]', 'content')) === 'yes',
       'iOS 홈 화면 추가 메타 태그'
@@ -512,6 +512,26 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('#recipeSheet').hidden);
     await page.waitForSelector('.recipe-card');
     check((await page.innerText('.recipe-card .recipe-name')) === '된장찌개', '저장한 요리가 카드로 보임');
+    // 새 요리는 기본이 '이번 주 쉼'(OFF) — 담을 요리만 직접 켭니다.
+    check(
+      (await page.innerText('.recipe-card .recipe-meta')).includes('이번 주 쉼'),
+      '새 요리는 이번 주 쉼(OFF)으로 저장됨',
+      (await page.innerText('.recipe-card .recipe-meta')).split('\n')[0]
+    );
+    check((await page.isChecked('.recipe-card .switch input')) === false, '새 요리 스위치는 꺼진 채로 저장됨');
+    check((await page.innerText('#recipeStatSelected')).trim() === '0개', '선택한 요리 0개', await page.innerText('#recipeStatSelected'));
+    check(await page.locator('#recipeRunBtn').isDisabled(), '새 요리만 있으면 담기 버튼 비활성');
+    await waitToastGone();
+    await shot('13b-recipe-new-off-390x844.png');
+
+    // 카드에서 이번 주 담기를 켜면 선택한 요리 1개
+    await page.locator('.recipe-card .switch i').first().click();
+    await page.waitForFunction(
+      () => document.querySelector('#recipeStatSelected')?.textContent?.trim() === '1개',
+      null,
+      { timeout: 8000 }
+    );
+    check((await page.innerText('.recipe-card .recipe-meta')).includes('이번 주 담기'), '스위치를 켜면 카드가 이번 주 담기로 바뀜');
     check((await page.innerText('#recipeStatSelected')).includes('1'), '선택한 요리 1개', await page.innerText('#recipeStatSelected'));
     check((await page.innerText('#recipeStatIngredients')).includes('2'), '담을 재료 2개', await page.innerText('#recipeStatIngredients'));
     const videoLink = page.locator('.recipe-card .recipe-video-link');

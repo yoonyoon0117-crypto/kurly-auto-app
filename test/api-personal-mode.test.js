@@ -30,13 +30,13 @@ const MARKETS = ['kurly', 'kurly', 'kurly', 'kurly', 'oasis', 'oasis', 'oasis', 
 test('기본값은 개인용 모드 — /api/config · /api/health 가 requireAuth:false', async () => {
   const config = await request(base(), '/api/config');
   assert.equal(config.status, 200);
-  assert.equal(config.body.version, '2.4.4');
+  assert.equal(config.body.version, '2.4.5');
   assert.equal(config.body.requireAuth, false);
   assert.equal(config.body.personalMode, true);
 
   const health = await request(base(), '/api/health');
   assert.equal(health.status, 200);
-  assert.equal(health.body.version, '2.4.4');
+  assert.equal(health.body.version, '2.4.5');
   assert.equal(health.body.requireAuth, false);
   assert.equal(health.body.mode, 'personal');
 });

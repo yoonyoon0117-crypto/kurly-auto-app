@@ -136,6 +136,36 @@ test('요리는 사용자별로 완전히 분리된다', async () => {
   assert.equal(otherRecipes.body.summary.selectedCount, 0);
 });
 
+test('새 요리 기본값 — selectedForNextRun 을 빼고 저장하면 이번 주 쉼(OFF)', async () => {
+  const me = await register(server.baseUrl, { loadStarter: false });
+  const saved = await request(server.baseUrl, '/api/recipes', {
+    method: 'PUT',
+    cookie: me.cookie,
+    body: { recipes: [{ name: '새로 넣은 요리', ingredients: [tofu] }] },
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.recipes[0].selectedForNextRun, false, '값을 빼면 기본 OFF');
+  assert.equal(saved.body.summary.selectedCount, 0, '이번 주 담을 요리로 세지 않습니다.');
+
+  const onDisk = JSON.parse(fs.readFileSync(userFile(me.body.user.userId), 'utf8'));
+  assert.equal(onDisk.recipes[0].selectedForNextRun, false, '저장된 값도 OFF');
+
+  // 이미 있는 요리의 선택 값은 저장할 때 바뀌지 않습니다.
+  const kept = await request(server.baseUrl, '/api/recipes', {
+    method: 'PUT',
+    cookie: me.cookie,
+    body: { recipes: [{ ...saved.body.recipes[0], selectedForNextRun: true, ingredients: [tofu] }] },
+  });
+  assert.equal(kept.status, 200);
+  assert.equal(kept.body.recipes[0].selectedForNextRun, true);
+  const keptAgain = await request(server.baseUrl, '/api/recipes', {
+    method: 'PUT',
+    cookie: me.cookie,
+    body: { recipes: [{ ...kept.body.recipes[0], ingredients: [tofu] }] },
+  });
+  assert.equal(keptAgain.body.recipes[0].selectedForNextRun, true, '다시 저장해도 선택은 유지');
+});
+
 test('PATCH·DELETE /api/recipes/:id — 하나만 수정·삭제', async () => {
   const me = await register(server.baseUrl, { loadStarter: false });
   await request(server.baseUrl, '/api/recipes', {

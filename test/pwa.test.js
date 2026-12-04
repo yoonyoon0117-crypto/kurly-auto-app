@@ -31,11 +31,11 @@ test('앱 껍데기(/) — iOS PWA 메타 태그와 매니페스트 링크', asy
   assert.match(res.headers.get('content-type'), /text\/html/);
   assert.match(res.text, /<html lang="ko">/);
   assert.match(res.text, /<title>Cart helper🤍<\/title>/);
-  assert.match(res.text, /rel="manifest" href="\/manifest.json\?v=2\.4\.4"/);
+  assert.match(res.text, /rel="manifest" href="\/manifest.json\?v=2\.4\.5"/);
   assert.match(res.text, /apple-mobile-web-app-capable" content="yes"/);
   assert.match(res.text, /apple-mobile-web-app-title" content="Cart helper🤍"/);
-  assert.match(res.text, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon.png\?v=2\.4\.4"/);
-  assert.match(res.text, /rel="icon" type="image\/png" sizes="192x192" href="\/icons\/icon-192.png\?v=2\.4\.4"/);
+  assert.match(res.text, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon.png\?v=2\.4\.5"/);
+  assert.match(res.text, /rel="icon" type="image\/png" sizes="192x192" href="\/icons\/icon-192.png\?v=2\.4\.5"/);
   // 로그인 화면 부제는 마켓 이름 없이
   assert.match(res.text, /1주에 한 번, 먹을 만큼만<br \/>장바구니에 담아둘게요\./);
   assert.match(res.text, /name="theme-color" content="#5F0080"/);
@@ -83,12 +83,12 @@ test('아이콘 PNG — 실제 크기와 파일 존재', async () => {
 });
 
 test('캐시 버스터(?v=)가 붙은 아이콘·매니페스트 주소도 그대로 제공된다', async () => {
-  const apple = await request(server.baseUrl, '/icons/apple-touch-icon.png?v=2.4.4');
+  const apple = await request(server.baseUrl, '/icons/apple-touch-icon.png?v=2.4.5');
   assert.equal(apple.status, 200);
   assert.match(apple.headers.get('content-type'), /image\/png/);
   assert.ok(Number(apple.headers.get('content-length')) > 1000);
 
-  const manifest = await request(server.baseUrl, '/manifest.json?v=2.4.4');
+  const manifest = await request(server.baseUrl, '/manifest.json?v=2.4.5');
   assert.equal(manifest.status, 200);
   const parsed = JSON.parse(manifest.text);
   assert.equal(parsed.name, 'Cart helper🤍');
@@ -145,6 +145,19 @@ test('실행 탭 — 목록 모드에서 실행 카드를 숨길 수 있게 엮�
   assert.match(js.text, /const listOnly = !connected \|\| state\.plan\?\.checklistOnly === true;/);
   assert.match(js.text, /const runCard = \$\('#runCard'\);/);
   assert.match(js.text, /runCard\.hidden = listOnly;/);
+});
+
+test('새 요리는 이번 주 쉼(OFF)으로 시작한다 (v2.4.5)', async () => {
+  const js = await request(server.baseUrl, '/app.js');
+  assert.equal(js.status, 200);
+  // 편집 시트를 새 요리로 열 때의 초기값은 false — 카드 토글이 꺼진 채로 그려집니다.
+  assert.match(
+    js.text,
+    /\{ id: null, name: '', note: '', youtubeUrl: '', selectedForNextRun: false, ingredients: \[\] \}/
+  );
+  // 꺼진 상태의 카드 문구
+  assert.match(js.text, /'이번 주 쉼'/);
+  assert.match(js.text, /'이번 주 담기'/);
 });
 
 test('경로 탈출·없는 파일 처리', async () => {

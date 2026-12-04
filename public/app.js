@@ -925,7 +925,8 @@ function normalizeVideoUrl(raw) {
 function openRecipeEditor(recipe = null) {
   state.editingRecipe = recipe
     ? JSON.parse(JSON.stringify(recipe))
-    : { id: null, name: '', note: '', youtubeUrl: '', selectedForNextRun: true, ingredients: [] };
+    // 새 요리는 '이번 주 쉼'(OFF)으로 시작합니다 — 담을 요리만 직접 켭니다.
+    : { id: null, name: '', note: '', youtubeUrl: '', selectedForNextRun: false, ingredients: [] };
   state.recipeSearch = { results: [], q: '', market: state.recipeSearch?.market || 'kurly' };
   $('#recipeSheetTitle').textContent = recipe ? '요리 수정' : '새 요리';
   $('#recipeName').value = state.editingRecipe.name || '';
