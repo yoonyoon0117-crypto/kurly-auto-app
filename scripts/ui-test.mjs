@@ -179,8 +179,8 @@ async function main() {
 
       const pConfig = await ppage.evaluate(async () => (await fetch('/api/config')).json());
       check(
-        pConfig.requireAuth === false && pConfig.personalMode === true && pConfig.version === '2.4.3',
-        '개인용 모드: /api/config — requireAuth:false · v2.4.3',
+        pConfig.requireAuth === false && pConfig.personalMode === true && pConfig.version === '2.4.4',
+        '개인용 모드: /api/config — requireAuth:false · v2.4.4',
         `requireAuth=${pConfig.requireAuth} · v${pConfig.version}`
       );
       const pSession = await ppage.evaluate(async () => (await fetch('/api/auth/session')).json());
@@ -248,7 +248,7 @@ async function main() {
     check(await page.isVisible('#authNickname'), '로그인/회원가입 화면이 보인다');
     check((await page.title()) === 'Cart helper🤍', '페이지 제목', await page.title());
     const manifestHref = await page.getAttribute('link[rel="manifest"]', 'href');
-    check(manifestHref === '/manifest.json?v=2.4.3', 'PWA 매니페스트 연결', manifestHref || '');
+    check(manifestHref === '/manifest.json?v=2.4.4', 'PWA 매니페스트 연결', manifestHref || '');
     check(
       (await page.getAttribute('meta[name="apple-mobile-web-app-capable"]', 'content')) === 'yes',
       'iOS 홈 화면 추가 메타 태그'
@@ -1058,6 +1058,13 @@ async function main() {
     check((await page.inputValue('#scheduleInterval')) === '1', '기본 주기 1주');
     const anchor = await page.inputValue('#scheduleAnchor');
     check(/^\d{4}-\d{2}-\d{2}$/.test(anchor), '기준일 자동 입력', anchor);
+    // 설정 화면은 푸시·목록 알림·앱 정보만 남고, 웹훅 입력은 없습니다.
+    const settingsClean = await page.evaluate(() => ({
+      webhookUrl: !!document.querySelector('#notifyWebhook'),
+      webhookType: !!document.querySelector('#notifyWebhookType'),
+      webhookText: (document.querySelector('#screen-settings')?.innerText || '').includes('웹훅'),
+    }));
+    check(!settingsClean.webhookUrl && !settingsClean.webhookType && !settingsClean.webhookText, '설정에 웹훅 입력·문구 없음');
 
 
     // 이 기기 푸시 알림 (iOS 홈 화면 앱 Web Push)

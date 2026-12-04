@@ -31,11 +31,11 @@ test('앱 껍데기(/) — iOS PWA 메타 태그와 매니페스트 링크', asy
   assert.match(res.headers.get('content-type'), /text\/html/);
   assert.match(res.text, /<html lang="ko">/);
   assert.match(res.text, /<title>Cart helper🤍<\/title>/);
-  assert.match(res.text, /rel="manifest" href="\/manifest.json\?v=2\.4\.3"/);
+  assert.match(res.text, /rel="manifest" href="\/manifest.json\?v=2\.4\.4"/);
   assert.match(res.text, /apple-mobile-web-app-capable" content="yes"/);
   assert.match(res.text, /apple-mobile-web-app-title" content="Cart helper🤍"/);
-  assert.match(res.text, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon.png\?v=2\.4\.3"/);
-  assert.match(res.text, /rel="icon" type="image\/png" sizes="192x192" href="\/icons\/icon-192.png\?v=2\.4\.3"/);
+  assert.match(res.text, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon.png\?v=2\.4\.4"/);
+  assert.match(res.text, /rel="icon" type="image\/png" sizes="192x192" href="\/icons\/icon-192.png\?v=2\.4\.4"/);
   // 로그인 화면 부제는 마켓 이름 없이
   assert.match(res.text, /1주에 한 번, 먹을 만큼만<br \/>장바구니에 담아둘게요\./);
   assert.match(res.text, /name="theme-color" content="#5F0080"/);
@@ -83,12 +83,12 @@ test('아이콘 PNG — 실제 크기와 파일 존재', async () => {
 });
 
 test('캐시 버스터(?v=)가 붙은 아이콘·매니페스트 주소도 그대로 제공된다', async () => {
-  const apple = await request(server.baseUrl, '/icons/apple-touch-icon.png?v=2.4.3');
+  const apple = await request(server.baseUrl, '/icons/apple-touch-icon.png?v=2.4.4');
   assert.equal(apple.status, 200);
   assert.match(apple.headers.get('content-type'), /image\/png/);
   assert.ok(Number(apple.headers.get('content-length')) > 1000);
 
-  const manifest = await request(server.baseUrl, '/manifest.json?v=2.4.3');
+  const manifest = await request(server.baseUrl, '/manifest.json?v=2.4.4');
   assert.equal(manifest.status, 200);
   const parsed = JSON.parse(manifest.text);
   assert.equal(parsed.name, 'Cart helper🤍');
@@ -110,6 +110,25 @@ test('API 응답은 캐시 금지, 정적 파일은 캐시 허용', async () => 
   const css = await request(server.baseUrl, '/styles.css');
   assert.equal(css.status, 200);
   assert.match(css.headers.get('cache-control'), /max-age/);
+});
+
+test('설정 탭 — 웹훅 입력 UI 는 없고 푸시·목록 알림만 남는다 (v2.4.4)', async () => {
+  const html = await request(server.baseUrl, '/');
+  assert.equal(html.status, 200);
+  // 웹훅 URL·종류 입력과 안내 문구는 설정 화면에서 빠졌습니다.
+  assert.doesNotMatch(html.text, /id="notifyWebhook"/);
+  assert.doesNotMatch(html.text, /id="notifyWebhookType"/);
+  assert.doesNotMatch(html.text, /웹훅 URL/);
+  assert.doesNotMatch(html.text, /웹훅 종류/);
+  // 남아 있어야 하는 설정 카드들.
+  assert.match(html.text, /id="pushToggle"/);
+  assert.match(html.text, /id="checklistOnlyToggle"/);
+  assert.match(html.text, /<h2 class="card-title">앱 정보<\/h2>/);
+  // 화면 스크립트도 웹훅 입력을 더 이상 건드리지 않습니다.
+  const js = await request(server.baseUrl, '/app.js');
+  assert.equal(js.status, 200);
+  assert.doesNotMatch(js.text, /notifyWebhook/);
+  assert.doesNotMatch(js.text, /webhookUrl/);
 });
 
 test('실행 탭 — 목록 모드에서 실행 카드를 숨길 수 있게 엮여 있다 (v2.4.3)', async () => {

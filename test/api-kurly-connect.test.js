@@ -52,18 +52,18 @@ test('연결 성공: 핸들러가 아이디·비밀번호를 받고, 마스킹�
   const res = await request(server.baseUrl, '/api/kurly/connect', {
     method: 'POST',
     cookie: user.cookie,
-    body: { kurlyId: 'seoyoon@example.com', kurlyPassword: 'kurly-pass-1234' },
+    body: { kurlyId: 'tester@example.com', kurlyPassword: 'kurly-pass-1234' },
   });
   assert.equal(res.status, 202);
   assert.ok(res.body.job?.id);
 
   const status = await waitForIdle(user.cookie);
   assert.equal(status.kurly.status, 'connected');
-  assert.equal(status.kurly.account, 'se***');
+  assert.equal(status.kurly.account, 'te***');
   assert.equal(status.kurly.hasSession, true);
 
   const last = received[received.length - 1];
-  assert.equal(last.kurlyId, 'seoyoon@example.com');
+  assert.equal(last.kurlyId, 'tester@example.com');
   assert.equal(last.kurlyPassword, 'kurly-pass-1234');
 });
 

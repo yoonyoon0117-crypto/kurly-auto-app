@@ -1413,14 +1413,11 @@ async function saveChecklistOnly(next) {
 
 function renderSettings() {
   const s = state.plan?.schedule || {};
-  const n = state.plan?.notification || {};
   $('#scheduleEnabled').checked = s.enabled !== false;
   $('#scheduleWeekday').value = String(s.weekday ?? 5);
   $('#scheduleTime').value = s.time ?? '21:00';
   $('#scheduleInterval').value = String(s.intervalWeeks ?? 1);
   $('#scheduleAnchor').value = s.anchorDate ?? '';
-  $('#notifyWebhook').value = n.webhookUrl ?? '';
-  $('#notifyWebhookType').value = n.webhookType ?? 'auto';
   renderChecklistOnly();
   renderKurlyCard();
 }
@@ -1434,11 +1431,6 @@ function readScheduleInputs() {
     time: $('#scheduleTime').value || '21:00',
     intervalWeeks: Number($('#scheduleInterval').value) || 1,
     anchorDate: $('#scheduleAnchor').value || state.plan.schedule?.anchorDate,
-  };
-  state.plan.notification = {
-    ...(state.plan.notification || {}),
-    webhookUrl: $('#notifyWebhook').value.trim(),
-    webhookType: $('#notifyWebhookType').value,
   };
   markDirty();
   // 예상 다음 실행일을 서버 없이 미리 보여줍니다.
@@ -2831,7 +2823,7 @@ function bindEvents() {
   });
 
   // 설정
-  ['#scheduleEnabled', '#scheduleWeekday', '#scheduleTime', '#scheduleInterval', '#scheduleAnchor', '#notifyWebhook', '#notifyWebhookType'].forEach(
+  ['#scheduleEnabled', '#scheduleWeekday', '#scheduleTime', '#scheduleInterval', '#scheduleAnchor'].forEach(
     (sel) => $(sel).addEventListener('change', readScheduleInputs)
   );
   $('#kurlyForm').addEventListener('submit', connectKurly);

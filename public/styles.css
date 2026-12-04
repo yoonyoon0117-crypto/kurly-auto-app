@@ -326,6 +326,8 @@ b { font-weight: 700; }
 .push-state { margin: 0; font-size: 13px; font-weight: 600; color: var(--purple); }
 .push-hint { margin: 6px 0 12px; }
 .push-box .btn { margin-top: 2px; }
+/* 설정의 알림 카드는 마지막 push-box 가 카드 바닥에 붙어 보이도록 여백을 덜어냅니다. */
+#screen-settings .card > .push-box:last-child { margin-bottom: 0; }
 
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
